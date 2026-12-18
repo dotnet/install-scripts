@@ -108,6 +108,41 @@ namespace Microsoft.DotNet.InstallationScript.Tests
         }
 
         /// <summary>
+        /// Verifies that a new versioned directory nested under an existing versioned directory is
+        /// extracted, e.g. a feature band update adding sdk-manifests/11.0.100/&lt;manifest&gt;/11.0.101/
+        /// next to the 11.0.100 one. Real archives contain directory entries, so the tarball has them too.
+        /// </summary>
+        [Fact]
+        public void NewVersionedDirectoryNestedUnderExistingVersionedDirectoryIsExtracted()
+        {
+            SkipUnlessPrerequisitesMet();
+
+            var tarPath = CreateTarball("nested.tar.gz", new Dictionary<string, string>
+            {
+                ["sdk-manifests/"] = "",
+                ["sdk-manifests/11.0.100/"] = "",
+                ["sdk-manifests/11.0.100/microsoft.net.workload.mono.toolchain/"] = "",
+                ["sdk-manifests/11.0.100/microsoft.net.workload.mono.toolchain/11.0.101/"] = "",
+                ["sdk-manifests/11.0.100/microsoft.net.workload.mono.toolchain/11.0.101/WorkloadManifest.json"] = "new-manifest"
+            });
+
+            var outPath = Path.Combine(_testDir, "install-nested");
+            // Pre-create the manifest installed by the previous 11.0.100 SDK
+            var existingDir = Path.Combine(outPath, "sdk-manifests", "11.0.100", "microsoft.net.workload.mono.toolchain", "11.0.100");
+            Directory.CreateDirectory(existingDir);
+            File.WriteAllText(Path.Combine(existingDir, "WorkloadManifest.json"), "old-manifest");
+
+            var result = RunExtraction(tarPath, outPath, overrideNonVersionedFiles: true);
+
+            result.ExitCode.Should().Be(0, because: $"extraction should succeed.\nStdOut: {result.StdOut}\nStdErr: {result.StdErr}");
+            var newManifest = Path.Combine(outPath, "sdk-manifests", "11.0.100", "microsoft.net.workload.mono.toolchain", "11.0.101", "WorkloadManifest.json");
+            File.Exists(newManifest).Should().BeTrue("a new versioned directory under an existing versioned directory should be extracted");
+            File.ReadAllText(newManifest).Should().Be("new-manifest");
+            File.ReadAllText(Path.Combine(existingDir, "WorkloadManifest.json"))
+                .Should().Be("old-manifest", "existing versioned directory should not be overwritten");
+        }
+
+        /// <summary>
         /// Verifies that non-versioned files are not overwritten when OverrideNonVersionedFiles is false.
         /// </summary>
         [Fact]
@@ -160,6 +195,7 @@ namespace Microsoft.DotNet.InstallationScript.Tests
 
         /// <summary>
         /// Creates a tarball with the specified file entries using .NET's TarWriter API.
+        /// Entries whose path ends with '/' are written as directory entries.
         /// </summary>
         protected string CreateTarball(string name, Dictionary<string, string> files)
         {
@@ -170,6 +206,12 @@ namespace Microsoft.DotNet.InstallationScript.Tests
 
             foreach (var (entryPath, content) in files)
             {
+                if (entryPath.EndsWith('/'))
+                {
+                    tarWriter.WriteEntry(new PaxTarEntry(TarEntryType.Directory, entryPath));
+                    continue;
+                }
+
                 var entry = new PaxTarEntry(TarEntryType.RegularFile, entryPath)
                 {
                     DataStream = new MemoryStream(Encoding.UTF8.GetBytes(content))
