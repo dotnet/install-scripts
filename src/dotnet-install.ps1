@@ -833,9 +833,11 @@ function Get-Absolute-Path([string]$RelativeOrAbsolutePath) {
 
 function Get-Path-Prefix-With-Version($path) {
     # example path with regex: shared/1.0.0-beta-12345/somepath
-    $match = [regex]::match($path, "/\d+\.\d+[^/]+/")
+    # Use the deepest versioned directory (same as dotnet-install.sh), so a new version nested
+    # under an existing versioned directory (sdk-manifests/11.0.100/<manifest>/11.0.101/) is not skipped.
+    $match = [regex]::match($path, "^.*/\d+\.\d+[^/]+/")
     if ($match.Success) {
-        return $entry.FullName.Substring(0, $match.Index + $match.Length)
+        return $path.Substring(0, $match.Index + $match.Length)
     }
 
     return $null
@@ -927,6 +929,9 @@ function Extract-Dotnet-Package-Tar([string]$TarPath, [string]$OutPath) {
     $versionedDirs = @{}
     foreach ($entry in $tarListing) {
         $normalizedEntry = $entry.Replace('\', '/')
+        # Only files and links decide what to skip, like dotnet-install.sh. A directory entry such as
+        # ./sdk-manifests/11.0.100/ would otherwise exclude new versions nested under it.
+        if ($normalizedEntry.EndsWith('/')) { continue }
         $match = [regex]::Match($normalizedEntry, $versionRegex)
         if ($match.Success) {
             $versionedPrefix = $normalizedEntry.Substring(0, $match.Index + $match.Length)
