@@ -34,13 +34,13 @@ namespace Microsoft.DotNet.InstallationScript.Tests
                 ("7.0", "7\\.0\\..*", Quality.Ga),
                 ("8.0", "8\\.0\\..*", Quality.None),
                 ("8.0", "8\\.0\\..*", Quality.Ga),
-                ("STS", "11\\.0\\..*", Quality.None),
                 ("9.0", "9\\.0\\..*", Quality.None),
                 ("9.0", "9\\.0\\..*", Quality.Ga),
                 ("LTS", "10\\.0\\..*", Quality.None),
                 ("10.0", "10\\.0\\..*", Quality.None),
                 ("10.0", "10\\.0\\..*", Quality.Ga),
                 ("11.0", "11\\.0\\..*", Quality.Preview),
+                ("STS", "11\\.0\\..*", Quality.None),
             };
 
         /// <summary>
